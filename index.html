@@ -455,7 +455,12 @@ body.open-card #album{display:none}
     range.addEventListener('input',function(){manual=true;setMix(range.value/100);});
     ra.addEventListener('change',function(){manual=true;setMix(0);});
     rb.addEventListener('change',function(){manual=true;setMix(1);});
-    (function loop(){
+    (function loop(t){
+      if(typeof autoSway!=='undefined'&&autoSway&&!dragging){
+        var tt=(t||0)/1000;
+        tpx=Math.sin(tt*0.9)*0.85; tpy=Math.cos(tt*0.7)*0.35;
+        if(!manual)setMix((tpx+1)/2);
+      }
       px+=(tpx-px)*0.08; py+=(tpy-py)*0.08;
       detail.style.setProperty('--ry',(px*20).toFixed(2)+'deg');
       detail.style.setProperty('--rx',(-py*14).toFixed(2)+'deg');
@@ -463,23 +468,45 @@ body.open-card #album{display:none}
       detail.style.setProperty('--py',py.toFixed(3));
       requestAnimationFrame(loop);
     })();
+    var gyroBase=null, gyroSeen=false, gyroTimer=null, autoSway=false;
     function onTilt(e){
-      if(e.gamma===null)return;
-      manual=false; setTilt(e.gamma/28,(e.beta-42)/28);
+      if(e.gamma===null||e.beta===null)return;
+      gyroSeen=true;
+      if(!gyroBase)gyroBase={g:e.gamma,b:e.beta};
+      manual=false;
+      setTilt((e.gamma-gyroBase.g)/22,(e.beta-gyroBase.b)/22);
     }
     function setGyro(on){
-      gyroOn=on;
-      if(on)window.addEventListener('deviceorientation',onTilt);
-      else{window.removeEventListener('deviceorientation',onTilt);tpx=0;tpy=0;}
-      gyroBtn.textContent=on?'感应开 · 点关':'倾斜感应';
+      gyroOn=on; autoSway=false;
+      if(on){
+        gyroBase=null; gyroSeen=false;
+        window.addEventListener('deviceorientation',onTilt);
+        window.addEventListener('deviceorientationabsolute',onTilt);
+        gyroBtn.textContent='感应开 · 点关';
+        clearTimeout(gyroTimer);
+        gyroTimer=setTimeout(function(){
+          if(gyroOn&&!gyroSeen){
+            autoSway=true;
+            gyroBtn.textContent='自动摇摆 · 点关';
+          }
+        },1200);
+      }else{
+        window.removeEventListener('deviceorientation',onTilt);
+        window.removeEventListener('deviceorientationabsolute',onTilt);
+        clearTimeout(gyroTimer); tpx=0;tpy=0;
+        gyroBtn.textContent='倾斜感应';
+      }
+    }
+    function startGyro(){
+      if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
+        DeviceOrientationEvent.requestPermission().then(function(s){
+          if(s==='granted')setGyro(true); else setGyro(true);
+        }).catch(function(){setGyro(true);});
+      }else setGyro(true);
     }
     gyroBtn.addEventListener('click',function(){
       if(gyroOn){setGyro(false);return;}
-      if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
-        DeviceOrientationEvent.requestPermission().then(function(s){
-          if(s==='granted')setGyro(true);
-        }).catch(function(){});
-      }else setGyro(true);
+      startGyro();
     });
     function syncMotion(){
       motionLabel.textContent=motion.checked?'感应开':'感应关';
