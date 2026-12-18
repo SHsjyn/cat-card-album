@@ -468,10 +468,12 @@ body.open-card #album{display:none}
       detail.style.setProperty('--py',py.toFixed(3));
       requestAnimationFrame(loop);
     })();
-    var gyroBase=null, gyroSeen=false, gyroTimer=null, autoSway=false;
+    var gyroBase=null, gyroSeen=false, gyroTimer=null, autoSway=false, gyroLast=0, gyroLastVal='';
     function onTilt(e){
       if(e.gamma===null||e.beta===null)return;
-      gyroSeen=true;
+      var val=e.gamma.toFixed(1)+'/'+e.beta.toFixed(1);
+      if(val!==gyroLastVal){gyroLastVal=val; gyroLast=Date.now(); gyroSeen=true; autoSway=false;
+        if(gyroOn)gyroBtn.textContent='感应开 · 点关';}
       if(!gyroBase)gyroBase={g:e.gamma,b:e.beta};
       manual=false;
       setTilt((e.gamma-gyroBase.g)/22,(e.beta-gyroBase.b)/22);
@@ -483,17 +485,17 @@ body.open-card #album{display:none}
         window.addEventListener('deviceorientation',onTilt);
         window.addEventListener('deviceorientationabsolute',onTilt);
         gyroBtn.textContent='感应开 · 点关';
-        clearTimeout(gyroTimer);
-        gyroTimer=setTimeout(function(){
-          if(gyroOn&&!gyroSeen){
+        clearInterval(gyroTimer); gyroLast=Date.now();
+        gyroTimer=setInterval(function(){
+          if(gyroOn&&Date.now()-gyroLast>1200&&!autoSway){
             autoSway=true;
             gyroBtn.textContent='自动摇摆 · 点关';
           }
-        },1200);
+        },400);
       }else{
         window.removeEventListener('deviceorientation',onTilt);
         window.removeEventListener('deviceorientationabsolute',onTilt);
-        clearTimeout(gyroTimer); tpx=0;tpy=0;
+        clearInterval(gyroTimer); tpx=0;tpy=0;
         gyroBtn.textContent='倾斜感应';
       }
     }
